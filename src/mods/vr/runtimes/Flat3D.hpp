@@ -83,6 +83,23 @@ struct Flat3D final : public VRRuntime {
         return this->h;
     }
 
+    // Half-Width Eye (VR::flat3d_half_width_eye): the eye is RENDERED at half
+    // its width (3840x2160 -> 1920x2160) and shown stretched back to the full
+    // width, which is what a lenticular / half-SbS / column-interlaced display
+    // can resolve anyway. get_width() is the real (allocated) width; everything
+    // that describes what the viewer SEES - the projection aspect, the FoV
+    // axis, the compositor's pixel math - uses the logical width instead.
+    // 1 = off, 2 = the eye is squeezed 2x horizontally.
+    std::atomic<uint32_t> x_squeeze{1};
+
+    float eye_x_stretch() const {
+        return (float)this->x_squeeze.load(std::memory_order_relaxed);
+    }
+
+    uint32_t get_logical_width() const {
+        return this->w * this->x_squeeze.load(std::memory_order_relaxed);
+    }
+
     VRRuntime::Error update_matrices(float nearz, float farz) override;
 
     void destroy() override {

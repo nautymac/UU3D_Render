@@ -29,9 +29,10 @@ namespace {
 // frame yields an implausible portrait/ultrawide aspect. Only split when the
 // result stays in a plausible single-eye landscape band. Interlaced /
 // checkerboard / anaglyph / Katanga carry a full-frame eye, so never split.
-void apply_eye_split(uint32_t& w, uint32_t& h) {
+// Returns true when it split an axis.
+bool apply_eye_split(uint32_t& w, uint32_t& h) {
     if (w == 0 || h == 0) {
-        return;
+        return false;
     }
 
     using Mode = vrmod::flat3d::Flat3DOutputMode;
@@ -51,6 +52,7 @@ void apply_eye_split(uint32_t& w, uint32_t& h) {
         const float split_aspect = ((float)w * 0.5f) / (float)h;
         if (split_aspect >= kMinAspect && split_aspect <= kMaxAspect) {
             w = std::max<uint32_t>(128, (w / 2) & ~1u);
+            return true;
         }
     } else if (tab_like) {
         // Half the height; a frame-packed surface also loses its blank gap
@@ -60,8 +62,25 @@ void apply_eye_split(uint32_t& w, uint32_t& h) {
         const float split_aspect = eye_h != 0 ? (float)w / (float)eye_h : 0.0f;
         if (split_aspect >= kMinAspect && split_aspect <= kMaxAspect) {
             h = std::max<uint32_t>(128, eye_h & ~1u);
+            return true;
         }
     }
+
+    return false;
+}
+
+// Half-Width Eye: render the eye at half its width and let the composite
+// stretch it back (see Flat3D::x_squeeze). Only for an eye that fills the whole
+// output frame - one that apply_eye_split already cut down is shown 1:1 in its
+// slice, and halving it again would only throw resolution away. Returns the
+// squeeze factor to publish.
+uint32_t apply_half_width(uint32_t& w, bool was_split) {
+    if (was_split || !VR::get()->flat3d_half_width_eye() || w < 512) {
+        return 1;
+    }
+
+    w = std::max<uint32_t>(128, (w / 2) & ~1u);
+    return 2;
 }
 } // namespace
 
@@ -121,7 +140,8 @@ VRRuntime::Error Flat3D::update_render_target_size() {
         this->h = std::max<uint32_t>(128, ((uint32_t)std::lround(native_h * target_scale)) & ~1u);
 
         // Give each eye its per-mode slice so the composite doesn't stretch it.
-        apply_eye_split(this->w, this->h);
+        const bool was_split = apply_eye_split(this->w, this->h);
+        this->x_squeeze.store(apply_half_width(this->w, was_split), std::memory_order_relaxed);
         return VRRuntime::Error::SUCCESS;
     }
 
@@ -143,7 +163,8 @@ VRRuntime::Error Flat3D::update_render_target_size() {
     // The game requests a resolution that fills the (forced) output window, so
     // its aspect is the WHOLE output's — split it down to the per-eye slice
     // (e.g. a 3840x1080 SbS window renders each eye at 1920x1080, not 3840).
-    apply_eye_split(this->w, this->h);
+    const bool was_split = apply_eye_split(this->w, this->h);
+    this->x_squeeze.store(apply_half_width(this->w, was_split), std::memory_order_relaxed);
 
     return VRRuntime::Error::SUCCESS;
 }

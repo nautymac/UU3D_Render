@@ -2067,7 +2067,8 @@ bool VR::sample_flat3d_fov_is_vertical() {
     // and by the plausibility gate inside resolve().
     const auto* flat3d_rt = get_flat3d_runtime();
     const float sampled_fov = flat3d_rt != nullptr ? flat3d_rt->game_fov_deg.load() : 0.0f;
-    const float rt_w = flat3d_rt != nullptr ? (float)flat3d_rt->get_width() : 0.0f;
+    // Logical width: with Half-Width Eye the target is squeezed, the view is not.
+    const float rt_w = flat3d_rt != nullptr ? (float)flat3d_rt->get_logical_width() : 0.0f;
     const float rt_h = flat3d_rt != nullptr ? (float)flat3d_rt->get_height() : 0.0f;
     const float aspect = (rt_w > 0.0f && rt_h > 0.0f) ? (rt_w / rt_h) : (16.0f / 9.0f);
     const float hfov_if_vertical =
@@ -2248,7 +2249,7 @@ bool VR::sample_flat3d_fov_is_vertical() {
     bool landscape = true;
 
     if (const auto* flat3d = get_flat3d_runtime(); flat3d != nullptr && flat3d->get_height() != 0) {
-        landscape = flat3d->get_width() >= flat3d->get_height();
+        landscape = flat3d->get_logical_width() >= flat3d->get_height();
     }
 
     const bool is_vertical = constraint == 0 || (constraint == 2 && !landscape);
@@ -6137,6 +6138,16 @@ void VR::on_draw_sidebar_flat3d() {
                               "it can crop the frame to a corner, so try it last.");
         }
     }
+    m_flat3d_half_width_eye->draw("Half-Width Eye (1920x2160 on a 4K panel)");
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Renders each eye at half its width and full height, then stretches it back.\n"
+                          "A LeiaSR / half-SbS / column-interlaced display shows each eye about half the\n"
+                          "panel's columns anyway, so this halves the render cost for little visible loss.\n"
+                          "Leave the resolution above on Auto or 100%%: 3840x2160 becomes 1920x2160 per eye.\n"
+                          "No effect on full SbS, Dual Display or Frame Packed (the eye is already 1:1).\n"
+                          "If the picture shows only a corner of the scene, the game does not follow the\n"
+                          "stereo target size - turn this off.");
+    }
     m_flat3d_fov_axis->draw("Camera FoV Axis");
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Which axis the game's FoV angle means. Horizontal is correct for most titles.\n"
@@ -6160,7 +6171,12 @@ void VR::on_draw_sidebar_flat3d() {
     }
 
     if (flat3d != nullptr && flat3d->get_width() != 0) {
-        ImGui::Text("Rendering %ux%u per eye", flat3d->get_width(), flat3d->get_height());
+        if (flat3d->x_squeeze.load() > 1) {
+            ImGui::Text("Rendering %ux%u per eye (shown as %ux%u)", flat3d->get_width(), flat3d->get_height(),
+                        flat3d->get_logical_width(), flat3d->get_height());
+        } else {
+            ImGui::Text("Rendering %ux%u per eye", flat3d->get_width(), flat3d->get_height());
+        }
     }
 
     ImGui::SetNextItemOpen(true, ImGuiCond_::ImGuiCond_Once);

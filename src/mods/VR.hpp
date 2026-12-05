@@ -990,6 +990,13 @@ public:
         return v < s_flat3d_render_scale_values.size() ? s_flat3d_render_scale_values[v] : 0.0f;
     }
 
+    // Half-Width Eye: render each eye at half its width (3840x2160 -> 1920x2160)
+    // while it is still shown, and projected, at the full width. See
+    // runtimes::Flat3D::x_squeeze.
+    bool flat3d_half_width_eye() const {
+        return m_flat3d_half_width_eye->value();
+    }
+
     // Raw Flat3D output mode (vrmod::flat3d::Flat3DOutputMode). Returned as int
     // to avoid pulling the compositor header into VR.hpp; callers classify it.
     // The launcher's global override wins over the profile's value without ever
@@ -2523,6 +2530,10 @@ private:
         "Stereo Render Target (legacy)",
     };
     const ModCombo::Ptr m_flat3d_render_scale_stage{ ModCombo::create(generate_name("Flat3D_RenderResolutionStage"), s_flat3d_render_scale_stage_names, 0) };
+    // Anamorphic eye: half the horizontal render resolution, full vertical.
+    // Sizes the stereo target (like the legacy stage), so it stacks with the
+    // percentage above instead of replacing it. Off by default.
+    const ModToggle::Ptr m_flat3d_half_width_eye{ ModToggle::create(generate_name("Flat3D_HalfWidthEye"), false) };
     // Auto-detected each frame in the native-output block: true when the output
     // is packed-native - each eye shown 1:1 in its own slice of a surface with
     // twice a normal aspect (SbS on a ~32:9 display, Frame Packed at its
@@ -2975,6 +2986,7 @@ public:
             // for the session and silently reverts to its default on the next
             // injection, which reads as a save bug rather than a missing entry.
             *m_flat3d_render_scale_stage,
+            *m_flat3d_half_width_eye,
             *m_flat3d_eye_swap,
             *m_flat3d_vsync,
             *m_flat3d_framegen,
