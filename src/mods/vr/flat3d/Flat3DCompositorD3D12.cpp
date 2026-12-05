@@ -741,9 +741,9 @@ void Flat3DCompositorD3D12::record_overlays(ID3D12GraphicsCommandList* cmd, bool
         rtv.ptr += (size_t)eye * m_rtv_stride;
         cmd->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
 
-        const float ui_shift_uv = dir * params.ui_shift_px / (float)m_eye_w;
-        const float ch_shift_uv = dir * params.crosshair_shift_px / (float)m_eye_w;
-        const float menu_shift_uv = dir * params.menu_shift_px / (float)m_eye_w;
+        const float ui_shift_uv = dir * params.ui_shift_px / px_w();
+        const float ch_shift_uv = dir * params.crosshair_shift_px / px_w();
+        const float menu_shift_uv = dir * params.menu_shift_px / px_w();
 
         // Geometry-depth cursor: only when selected AND scene depth is bound; the
         // shader then samples depth under the tip and shifts the arrow itself.
@@ -790,7 +790,7 @@ void Flat3DCompositorD3D12::record_overlays(ID3D12GraphicsCommandList* cmd, bool
             oc.region_center[0] = center_x;
             oc.region_center[1] = center_y;
             oc.dot_radius_px = (layer == 4) ? params.cursor_size_px : params.crosshair_size_px;
-            oc.eye_width_px = (float)m_eye_w;
+            oc.eye_width_px = px_w();
             oc.eye_height_px = (float)m_eye_h;
             // Low 4 bits = mode; bits 4..7 = x-dilation tiles, bits 8..11 = y,
             // bit 12 = the SAMPLED eye (set = right).
@@ -823,7 +823,7 @@ void Flat3DCompositorD3D12::record_overlays(ID3D12GraphicsCommandList* cmd, bool
             oc.hud_inv_conv_uu = params.hud_inv_conv_uu;
             oc.hud_nearz_uu = params.hud_nearz_uu;
             oc.hud_depth_uscale = m_hud_depth_uscale;
-            oc.hud_flat_shift_uv = dir * params.ui_shift_px / (float)m_eye_w;
+            oc.hud_flat_shift_uv = dir * params.ui_shift_px / px_w();
             oc.cursor_depth = (layer == 4) ? cursor_geo : 0;
 
             static_assert(sizeof(OverlayConstants) == 28 * sizeof(uint32_t), "overlay root constant size");
@@ -1496,7 +1496,7 @@ void Flat3DCompositorD3D12::classify_hud(ID3D12GraphicsCommandList* cmd, ID3D12R
             dc.inv_mask_size[1] = 1.0f / (float)kHudMaskH;
             dc.hud_depth_uscale = m_hud_depth_uscale;
             dc.hud_nearz_uu = params.hud_nearz_uu;
-            dc.aspect_xy = (float)m_eye_h / (float)m_eye_w; // eye_h/eye_w
+            dc.aspect_xy = (float)m_eye_h / px_w(); // eye_h/eye_w
             dc.ui_crop_x = params.ui_crop_x;
             dc.ui_crop_y = params.ui_crop_y;
             dc.ui_org_x = params.ui_org_x;
@@ -1505,7 +1505,7 @@ void Flat3DCompositorD3D12::classify_hud(ID3D12GraphicsCommandList* cmd, ID3D12R
             // pre-pass runs ONCE (not per eye), so the only direction in play is
             // the sampled buffer's - fold it straight into the coefficient.
             const float aim_uv_scale = m_eye_w > 0
-                ? m_depth_sampled_dir / (float)m_eye_w / std::max(params.scene_scale, 1e-3f)
+                ? m_depth_sampled_dir / px_w() / std::max(params.scene_scale, 1e-3f)
                 : 0.0f;
             dc.hud_aim_k_uv = params.hud_k_px * aim_uv_scale;
             dc.hud_aim_bias_uv = params.scene_shift_px * aim_uv_scale;
@@ -1760,7 +1760,7 @@ void Flat3DCompositorD3D12::output_pair(ID3D12GraphicsCommandList* cmd, ID3D12Re
         // instead — see build_sbs.
         constants.ghost_contrast = params.ghost_contrast;
         constants.ghost_lift = params.ghost_lift;
-        constants.scene_shift_uv = params.scene_shift_px / (float)m_eye_w;
+        constants.scene_shift_uv = params.scene_shift_px / px_w();
         constants.scene_scale = params.scene_scale;
 
         static_assert(sizeof(RepackConstants) == 12 * sizeof(uint32_t), "repack root constant size");
@@ -2006,7 +2006,7 @@ bool Flat3DCompositorD3D12::composite(ID3D12Resource* double_wide,
                 // numbers. hud_k_px is in OUTPUT eye pixels; rescale it to
                 // depth-buffer texels.
                 const float aim_px_scale = m_eye_w > 0
-                    ? (float)d_eye_w / (float)m_eye_w / std::max(params.scene_scale, 1e-3f)
+                    ? (float)d_eye_w / px_w() / std::max(params.scene_scale, 1e-3f)
                     : 0.0f;
                 m_depth_aim[slot].k_px = params.hud_k_px * aim_px_scale;
                 m_depth_aim[slot].bias_px = params.scene_shift_px * aim_px_scale;
@@ -4124,7 +4124,7 @@ void Flat3DCompositorD3D12::build_sbs(ID3D12GraphicsCommandList* cmd, const Flat
     // repack that feeds the LeiaSR weaver, so it is the only place it applies.
     constants.ghost_contrast = params.ghost_contrast;
     constants.ghost_lift = params.ghost_lift;
-    constants.scene_shift_uv = params.scene_shift_px / (float)m_eye_w;
+    constants.scene_shift_uv = params.scene_shift_px / px_w();
     constants.scene_scale = params.scene_scale;
 
     cmd->SetGraphicsRoot32BitConstants(0, 12, &constants, 0);
@@ -4242,7 +4242,7 @@ bool Flat3DCompositorD3D12::save_screenshot(ID3D12CommandQueue* queue, const Fla
         constants.colorspace = (int32_t)Flat3DColorSpace::SDR;
         constants.paper_white = params.paper_white_nits;
         constants.eye_colorspace = (int32_t)m_eye_colorspace;
-        constants.scene_shift_uv = params.scene_shift_px / (float)m_eye_w;
+        constants.scene_shift_uv = params.scene_shift_px / px_w();
         constants.scene_scale = params.scene_scale;
 
         cmd->SetGraphicsRoot32BitConstants(0, 12, &constants, 0);
@@ -4977,7 +4977,7 @@ void Flat3DCompositorD3D12::build_sbs_hdr(ID3D12GraphicsCommandList* cmd, const 
     constants.colorspace = kRepackWeaveLinear;
     constants.paper_white = params.paper_white_nits;
     constants.eye_colorspace = (int32_t)m_eye_colorspace;
-    constants.scene_shift_uv = params.scene_shift_px / (float)m_eye_w;
+    constants.scene_shift_uv = params.scene_shift_px / px_w();
     constants.scene_scale = params.scene_scale;
     constants.weave_peak_nits = params.leia_hdr_peak_nits;
 

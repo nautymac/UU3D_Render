@@ -79,6 +79,14 @@ public:
     bool ready() const { return m_ready; }
     uint32_t eye_width() const { return m_eye_w; }
     uint32_t eye_height() const { return m_eye_h; }
+
+    // Half-Width Eye: how much wider the eye is SHOWN than it is stored (1 or
+    // 2). All pixel-unit math (stereo shifts, crosshair, cursor, ring aspect)
+    // runs in shown pixels through px_w(), so shapes and sizes do not change
+    // when the eye texture is squeezed; only the texture/viewport sizes use
+    // m_eye_w. Set each frame before composite().
+    void set_eye_x_stretch(float stretch) { m_eye_x_stretch = stretch >= 1.0f ? stretch : 1.0f; }
+    float px_w() const { return (float)m_eye_w * m_eye_x_stretch; }
     DXGI_FORMAT eye_format() const { return m_eye_format; }
     Flat3DColorSpace colorspace() const { return m_colorspace; }
     Flat3DColorSpace eye_colorspace() const { return m_eye_colorspace; }
@@ -227,6 +235,7 @@ private:
 
     uint32_t m_eye_w{0};
     uint32_t m_eye_h{0};
+    float m_eye_x_stretch{1.0f};
     DXGI_FORMAT m_eye_format{DXGI_FORMAT_UNKNOWN};
     DXGI_FORMAT m_backbuffer_format{DXGI_FORMAT_UNKNOWN};
     hdr::Encoding m_eye_encoding{hdr::Encoding::SDR};

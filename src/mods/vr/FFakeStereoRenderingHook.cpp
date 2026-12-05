@@ -12618,7 +12618,11 @@ __forceinline Matrix4x4f* FFakeStereoRenderingHook::calculate_stereo_projection_
         }
 
         const float half_fov = glm::radians(flat3d->game_fov_deg.load()) * 0.5f;
-        const float rt_w = (float)flat3d->get_width();
+        // The aspect the eye is SHOWN at. With Half-Width Eye the target is
+        // squeezed 2x horizontally (1920x2160) but displayed at 3840x2160, so
+        // the frustum must stay 16:9 - the target's own 8:9 would double the
+        // vertical FoV.
+        const float rt_w = (float)flat3d->get_logical_width();
         const float rt_h = (float)flat3d->get_height();
         const float aspect = rt_h > 0.0f && rt_w > 0.0f ? (rt_w / rt_h) : (16.0f / 9.0f);
 

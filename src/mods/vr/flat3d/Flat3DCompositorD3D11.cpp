@@ -1079,7 +1079,7 @@ bool Flat3DCompositorD3D11::composite(ID3D11DeviceContext* context,
             dc.inv_mask_size[1] = 1.0f / (float)kHudMaskH;
             dc.hud_depth_uscale = m_hud_depth_uscale;
             dc.hud_nearz_uu = params.hud_nearz_uu;
-            dc.aspect_xy = m_eye_w > 0 ? (float)m_eye_h / (float)m_eye_w : 0.5625f;
+            dc.aspect_xy = m_eye_w > 0 ? (float)m_eye_h / px_w() : 0.5625f;
             dc.ui_crop_x = params.ui_crop_x;
             dc.ui_crop_y = params.ui_crop_y;
             dc.ui_org_x = params.ui_org_x;
@@ -1088,7 +1088,7 @@ bool Flat3DCompositorD3D11::composite(ID3D11DeviceContext* context,
             // pre-pass runs ONCE (not per eye), so the only direction in play is
             // the sampled buffer's - fold it straight into the coefficient.
             const float aim_uv_scale = m_eye_w > 0
-                ? m_depth_sampled_dir / (float)m_eye_w / std::max(params.scene_scale, 1e-3f)
+                ? m_depth_sampled_dir / px_w() / std::max(params.scene_scale, 1e-3f)
                 : 0.0f;
             dc.hud_aim_k_uv = params.hud_k_px * aim_uv_scale;
             dc.hud_aim_bias_uv = params.scene_shift_px * aim_uv_scale;
@@ -1303,7 +1303,7 @@ bool Flat3DCompositorD3D11::composite(ID3D11DeviceContext* context,
     // instead — see build_sbs.
     constants.ghost_contrast = params.ghost_contrast;
     constants.ghost_lift = params.ghost_lift;
-    constants.scene_shift_uv = params.scene_shift_px / (float)m_eye_w;
+    constants.scene_shift_uv = params.scene_shift_px / px_w();
     constants.scene_scale = params.scene_scale;
     context->UpdateSubresource(m_cb.Get(), 0, nullptr, &constants, 0, 0);
 
@@ -1432,9 +1432,9 @@ void Flat3DCompositorD3D11::draw_overlays(ID3D11DeviceContext* context, ID3D11Sh
         ID3D11RenderTargetView* rtvs[] = {m_eye_rtv[eye].Get()};
         context->OMSetRenderTargets(1, rtvs, nullptr);
 
-        const float ui_shift_uv = dir * params.ui_shift_px / (float)m_eye_w;
-        const float ch_shift_uv = dir * params.crosshair_shift_px / (float)m_eye_w;
-        const float menu_shift_uv = dir * params.menu_shift_px / (float)m_eye_w;
+        const float ui_shift_uv = dir * params.ui_shift_px / px_w();
+        const float ch_shift_uv = dir * params.crosshair_shift_px / px_w();
+        const float menu_shift_uv = dir * params.menu_shift_px / px_w();
 
         // Geometry-depth cursor: only when selected AND scene depth is bound —
         // otherwise it falls back to the static GUI-depth placement below.
@@ -1482,7 +1482,7 @@ void Flat3DCompositorD3D11::draw_overlays(ID3D11DeviceContext* context, ID3D11Sh
             oc.region_center[0] = center_x;
             oc.region_center[1] = center_y;
             oc.dot_radius_px = (layer == 4) ? params.cursor_size_px : params.crosshair_size_px;
-            oc.eye_width_px = (float)m_eye_w;
+            oc.eye_width_px = px_w();
             oc.eye_height_px = (float)m_eye_h;
             // Low 4 bits = mode; bits 4..7 = x-dilation tiles, bits 8..11 = y,
             // bit 12 = the SAMPLED eye (set = right).
@@ -1516,7 +1516,7 @@ void Flat3DCompositorD3D11::draw_overlays(ID3D11DeviceContext* context, ID3D11Sh
             oc.hud_inv_conv_uu = params.hud_inv_conv_uu;
             oc.hud_nearz_uu = params.hud_nearz_uu;
             oc.hud_depth_uscale = m_hud_depth_uscale;
-            oc.hud_flat_shift_uv = dir * params.ui_shift_px / (float)m_eye_w;
+            oc.hud_flat_shift_uv = dir * params.ui_shift_px / px_w();
             oc.cursor_depth = (layer == 4) ? cursor_geo : 0;
             context->UpdateSubresource(m_overlay_cb.Get(), 0, nullptr, &oc, 0, 0);
             context->Draw(3, 0);
@@ -1733,7 +1733,7 @@ void Flat3DCompositorD3D11::sample_depth(ID3D11DeviceContext* context, ID3D11Tex
     // sample column with the right numbers. hud_k_px is in OUTPUT eye pixels;
     // rescale it to depth-buffer texels.
     const float aim_px_scale = m_eye_w > 0
-        ? (float)eye_w / (float)m_eye_w / std::max(params.scene_scale, 1e-3f)
+        ? (float)eye_w / px_w() / std::max(params.scene_scale, 1e-3f)
         : 0.0f;
     m_depth_aim[write_slot].k_px = params.hud_k_px * aim_px_scale;
     m_depth_aim[write_slot].bias_px = params.scene_shift_px * aim_px_scale;
@@ -2148,7 +2148,7 @@ bool Flat3DCompositorD3D11::build_sbs(ID3D11DeviceContext* context, const Flat3D
     constants.eye_colorspace = (int32_t)m_eye_colorspace;
     constants.ghost_contrast = params.ghost_contrast;
     constants.ghost_lift = params.ghost_lift;
-    constants.scene_shift_uv = params.scene_shift_px / (float)m_eye_w;
+    constants.scene_shift_uv = params.scene_shift_px / px_w();
     constants.scene_scale = params.scene_scale;
     context->UpdateSubresource(m_cb.Get(), 0, nullptr, &constants, 0, 0);
 
@@ -2263,7 +2263,7 @@ bool Flat3DCompositorD3D11::save_screenshot(ID3D11DeviceContext* context, const 
         constants.colorspace = (int32_t)Flat3DColorSpace::SDR;
         constants.paper_white = params.paper_white_nits;
         constants.eye_colorspace = (int32_t)m_eye_colorspace;
-        constants.scene_shift_uv = params.scene_shift_px / (float)m_eye_w;
+        constants.scene_shift_uv = params.scene_shift_px / px_w();
         constants.scene_scale = params.scene_scale;
         context->UpdateSubresource(m_cb.Get(), 0, nullptr, &constants, 0, 0);
 
@@ -2729,7 +2729,7 @@ void Flat3DCompositorD3D11::build_sbs_hdr(ID3D11DeviceContext* context, const Fl
     constants.colorspace = kRepackWeaveLinear;
     constants.paper_white = params.paper_white_nits;
     constants.eye_colorspace = (int32_t)m_eye_colorspace;
-    constants.scene_shift_uv = params.scene_shift_px / (float)m_eye_w;
+    constants.scene_shift_uv = params.scene_shift_px / px_w();
     constants.scene_scale = params.scene_scale;
     constants.weave_peak_nits = params.leia_hdr_peak_nits;
     context->UpdateSubresource(m_cb.Get(), 0, nullptr, &constants, 0, 0);

@@ -230,7 +230,13 @@ vr::EVRCompositorError D3D11Component::on_frame_flat3d(VR* vr) {
     m_last_rendered_frame = vr->m_render_frame_count;
 
     // Per-frame parameters (stereo shifts, crosshair, HDR paper white...).
-    auto params = vr->build_flat3d_frame_params(src_eye_w, dw_desc.Height);
+    // Half-Width Eye: the eye texture is squeezed, so hand the pixel math the
+    // width the eye is SHOWN at (see Flat3DCompositorD3D11::px_w).
+    const float eye_x_stretch = vr->get_flat3d_runtime() != nullptr ? vr->get_flat3d_runtime()->eye_x_stretch() : 1.0f;
+    const auto shown_eye_w = (uint32_t)std::lround((float)src_eye_w * eye_x_stretch);
+    m_flat3d_compositor.set_eye_x_stretch(eye_x_stretch);
+
+    auto params = vr->build_flat3d_frame_params(shown_eye_w, dw_desc.Height);
     params.extreme_backbuffer_src = extreme;
 
     // VSync Override: force the present interval (consumed one-shot by the
@@ -334,7 +340,7 @@ vr::EVRCompositorError D3D11Component::on_frame_flat3d(VR* vr) {
         float eye_slice_h = 0.0f;
         flat3d::output_eye_slice(m, (float)bb_desc.Width, (float)bb_desc.Height, eye_slice_w, eye_slice_h);
 
-        const float scene_aspect = dw_desc.Height > 0 ? (float)src_eye_w / (float)dw_desc.Height : 0.0f;
+        const float scene_aspect = dw_desc.Height > 0 ? (float)shown_eye_w / (float)dw_desc.Height : 0.0f;
 
         uint32_t ui_w = 0, ui_h = 0; float ui_aspect = 0.0f;
         if (auto* ui_native = (ID3D11Texture2D*)(vr->m_fake_stereo_hook->get_render_target_manager()->get_ui_target()
