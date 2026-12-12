@@ -1625,7 +1625,7 @@ void Framework::draw_ui() {
         m_cursor_state_changed = false;
     }
     
-    static const auto UEVR_NAME = std::format("UU3D [{}+{}-{:.8}]", UEVR_TAG, UEVR_COMMITS_PAST_TAG, UEVR_COMMIT_HASH);
+    static const auto UEVR_NAME = std::format("UU3D personal version [{}+{}-{:.8}]", UEVR_TAG, UEVR_COMMITS_PAST_TAG, UEVR_COMMIT_HASH);
 
     // Shrink only a menu that is larger than the shown area. A collapsed menu
     // reports its title bar as its size, which must not become its full size.
@@ -1896,6 +1896,7 @@ void Framework::draw_about() {
     ImGui::Text("Unreal Engine VR");
     ImGui::Text("https://github.com/joeyhodge/UEVR/altdpad");
     ImGui::Text("http://praydog.com");
+    ImGui::Text("Personal version (nautymac/UU3D_Render) - not an official UU3D release");
     ImGui::Text("Branch: %s", UEVR_BRANCH);
     ImGui::Text("Commits: %i", UEVR_TOTAL_COMMITS);
     ImGui::Text("Commit hash: %s", std::format("{:.8}", UEVR_COMMIT_HASH).c_str());
