@@ -2,6 +2,8 @@
 
 # Unreal Universal 3D
 
+> **Personal version.** This repository (`nautymac/UU3D_Render`) is a personal fork of [oneup03/UU3D](https://github.com/oneup03/UU3D) for my own experiments, such as the *Half-Width Eye* option on the `wip/*` branches. It is **not an official UU3D release** and publishes no builds. Get UU3D from the [official releases](https://github.com/oneup03/UU3D/releases).
+
 ## Terms of Use
 
 **Non-commercial use only.** Unreal Universal 3D (UU3D) is provided free of
